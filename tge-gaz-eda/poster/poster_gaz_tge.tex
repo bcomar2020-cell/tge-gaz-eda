@@ -1,0 +1,365 @@
+% =============================================================================
+%  POSTER SCIENTIFIQUE A0 (paysage) - Prix du gaz naturel sur la TGE, automne 2026
+%  Structure : Abstract | Introduction & problématique | Background |
+%  Données & méthodologie | Résultats | Discussion & contribution |
+%  Conclusion & perspectives | Code R | Références
+% -----------------------------------------------------------------------------
+%  Compilation : pdflatex poster_gaz_tge.tex   (Overleaf : compilateur pdfLaTeX)
+%  Dossier figures/ à côté de ce fichier : mettez-y les fichiers produits par
+%  analyse_gaz_tge.R. Le PDF est utilisé en priorité, sinon le PNG.
+% =============================================================================
+\documentclass[25pt, a0paper, landscape, margin=0mm, innermargin=16mm,
+               blockverticalspace=5mm, colspace=16mm, subcolspace=8mm]{tikzposter}
+
+% ----- Paquets ---------------------------------------------------------------
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{helvet}                 % police sans empattement (lisible de loin)
+\renewcommand{\familydefault}{\sfdefault}
+\usepackage{amsmath, amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs, tabularx, array}
+\usepackage{xcolor}
+\usepackage{qrcode}
+\usepackage{enumitem}
+\setlist{leftmargin=1.1em, itemsep=3pt, topsep=3pt, parsep=0pt}
+\usetikzlibrary{positioning, arrows.meta}
+
+% ----- Couleurs ---------------------------------------------------------------
+\definecolor{encre}{HTML}{1F2933}
+\definecolor{nuit}{HTML}{2B3640}
+\definecolor{bleu}{HTML}{2A78D6}     % même bleu que les graphiques R
+\definecolor{sarcelle}{HTML}{146C8C}
+\definecolor{orange}{HTML}{EB6834}   % même orange que les graphiques R
+\definecolor{gris}{HTML}{6B7280}
+\definecolor{clair}{HTML}{EEF3F6}
+\definecolor{arfill}{HTML}{D9480F}
+
+% =============================================================================
+%  VALEURS ENCORE À REMPLIR (affichées en orange tant que \AR{...} les entoure)
+%  Quand tout est rempli, remplacez la ligne suivante par :  \newcommand{\AR}[1]{#1}
+% =============================================================================
+\newcommand{\AR}[1]{\textcolor{arfill}{#1}}
+
+\newcommand{\vWShapiro}{0{,}900}       % test_normalite : W
+\newcommand{\vPShapiro}{$<0{,}001$}    % test_normalite : p-value (1,1e-4)
+\newcommand{\vTWelch}{0{,}006}        % tidy(test_t) : statistic
+\newcommand{\vPWelch}{0,995}          % tidy(test_t) : p.value
+\newcommand{\vAuteur}{\AR{Prénom NOM}}
+\newcommand{\vEncadrante}{\AR{Mme X}}
+\newcommand{\vIA}{\AR{partielle ($\approx$ 30\,\%)}} % À ÉVALUER HONNÊTEMENT : nulle / partielle / totale
+\newcommand{\vGitHub}{https://github.com/VOTRE-COMPTE/tge-gaz-eda} % >>> VOTRE dépôt <<<
+
+% ----- Mise en forme générale --------------------------------------------------
+\usetheme{Default}
+\definecolorstyle{Sobre}{}{
+  \colorlet{backgroundcolor}{white}  \colorlet{framecolor}{white}
+  \colorlet{titlefgcolor}{white}     \colorlet{titlebgcolor}{nuit}
+  \colorlet{blocktitlebgcolor}{white}\colorlet{blocktitlefgcolor}{encre}
+  \colorlet{blockbodybgcolor}{white} \colorlet{blockbodyfgcolor}{encre}
+  \colorlet{innerblocktitlebgcolor}{white}\colorlet{innerblocktitlefgcolor}{encre}
+  \colorlet{innerblockbodybgcolor}{white}\colorlet{innerblockbodyfgcolor}{encre}
+  \colorlet{notefgcolor}{encre}\colorlet{notebgcolor}{clair}\colorlet{notefrcolor}{clair}
+}
+\usecolorstyle{Sobre}
+
+% Bandeau de titre sombre sur toute la largeur
+\definetitlestyle{Bandeau}{
+  width=\paperwidth, roundedcorners=0, linewidth=0pt, innersep=12mm,
+  titletotopverticalspace=0mm, titletoblockverticalspace=8mm
+}{
+  \fill[titlebgcolor] (\titleposleft,\titleposbottom) rectangle (\titleposright,\titlepostop);
+  \fill[sarcelle] (\titleposleft,\titleposbottom) rectangle (\titleposright,\titleposbottom+0.6cm);
+}
+\usetitlestyle{Bandeau}
+
+% Blocs invisibles : la structure vient des titres de section
+\defineblockstyle{Invisible}{
+  titlewidthscale=1, bodywidthscale=1, titleleft,
+  titleoffsetx=0pt, titleoffsety=0pt, bodyoffsetx=0pt, bodyoffsety=0pt,
+  bodyverticalshift=0pt, roundedcorners=0, linewidth=0pt,
+  titleinnersep=0mm, bodyinnersep=3mm
+}{}
+\useblockstyle{Invisible}
+
+% ----- Raccourcis ----------------------------------------------------------------
+% Titre de section : numéro gris + titre gras + filet
+\newcommand{\sect}[2]{%
+  {\color{gris}\bfseries\Large #1}\hspace{0.5em}{\color{encre}\bfseries\LARGE #2}\par
+  \vspace{1mm}{\color{encre}\rule{\linewidth}{1.5pt}}\par\vspace{3mm}\raggedright}
+
+% Encadré de couleur claire
+\newcommand{\encadre}[1]{%
+  \colorbox{clair}{\parbox{\dimexpr\linewidth-2\fboxsep}{\vspace{3mm}#1\vspace{3mm}}}\par}
+
+% Chiffre clé : grand nombre + petite légende
+\newcommand{\kpi}[2]{%
+  \begin{minipage}[t]{\linewidth}\centering
+    {\color{sarcelle}\bfseries\fontsize{54}{60}\selectfont #1}\\[2mm]
+    {\small\color{gris} #2}
+  \end{minipage}}
+
+% Étiquette arrondie
+\newcommand{\pastille}[1]{%
+  \tikz[baseline=(t.base)]\node[fill=sarcelle, text=white, rounded corners=9pt,
+       inner xsep=10pt, inner ysep=5pt, font=\small\bfseries] (t) {#1};}
+
+% Figure produite par le script R, dans un cadre de taille fixe.
+% #1 = nom du fichier sans extension, #2 = rapport largeur/hauteur, #3 = légende
+\newcommand{\figR}[3]{%
+  \begin{center}
+  \pgfmathsetlengthmacro{\hfig}{\linewidth/#2}%
+  \IfFileExists{figures/#1.pdf}{%
+    \includegraphics[width=\linewidth, height=\hfig, keepaspectratio]{figures/#1.pdf}%
+  }{\IfFileExists{figures/#1.png}{%
+    \includegraphics[width=\linewidth, height=\hfig, keepaspectratio]{figures/#1.png}%
+  }{%
+    \begin{tikzpicture}
+      \draw[dashed, gris, line width=1pt, fill=clair] (0,0) rectangle (\linewidth-2pt,\hfig);
+      \node[align=center, text=gris, font=\small] at (0.5\linewidth-1pt,0.5*\hfig)
+           {Figure à générer avec \texttt{analyse\_gaz\_tge.R}\\ \texttt{figures/\detokenize{#1}.pdf}};
+    \end{tikzpicture}%
+  }}\\[1mm]
+  {\small\color{gris}\itshape #3}
+  \end{center}\vspace{-4mm}}
+
+% ----- Titre ---------------------------------------------------------------------
+\settitle{%
+  \begin{minipage}[c]{150mm}\centering
+    \IfFileExists{logos/logo_ecole.png}%
+      {\includegraphics[height=9cm]{logos/logo_ecole.png}}%
+      {\color{white!60!nuit}\fbox{\parbox[c][9cm][c]{12cm}{\centering\small logo école}}}
+  \end{minipage}%
+  \begin{minipage}[c]{830mm}\centering\color{white}
+    {\small\bfseries\color{white!70!nuit}
+      PROJET D'ANALYSE EXPLORATOIRE DE DONNÉES \& DATA STORYTELLING \textperiodcentered{} LANGAGE R}\\[4mm]
+    {\fontsize{74}{86}\selectfont\bfseries +13\,\% en deux mois : le prix du gaz à l'automne 2026}\\[3mm]
+    {\LARGE Ce n'est pas le jour de la semaine qui fait le prix, c'est la saison}\\[5mm]
+    {\large Réalisé par : \textbf{\vAuteur} \textperiodcentered{}
+      1\textsuperscript{re} année Élèves-Ingénieurs en Statistique \& Analyse de l'Information \textperiodcentered{}
+      Encadrante : \textbf{\vEncadrante}}
+  \end{minipage}%
+  \begin{minipage}[c]{150mm}\centering
+    \IfFileExists{logos/logo_universite.png}%
+      {\includegraphics[height=9cm]{logos/logo_universite.png}}%
+      {\color{white!60!nuit}\fbox{\parbox[c][9cm][c]{12cm}{\centering\small logo université}}}
+  \end{minipage}}
+
+\tikzposterlatexaffectionproofoff
+
+% =============================================================================
+\begin{document}
+\maketitle[width=\paperwidth]
+
+% =============================================================================
+%  ABSTRACT : contribution + résultats, en 2 phrases
+% =============================================================================
+\block{}{%
+  \colorbox{clair}{\parbox{\dimexpr\linewidth-2\fboxsep}{\vspace{4mm}%
+    \hspace{4mm}\begin{minipage}[c]{0.10\linewidth}
+      {\color{sarcelle}\bfseries\LARGE Abstract}
+    \end{minipage}%
+    \begin{minipage}[c]{0.86\linewidth}\large
+      \textbf{Contribution :} une chaîne R reproductible (scraping \texttt{rvest}, \texttt{tidyverse},
+      \texttt{ggplot2}) qui révèle que le prix « horaire » publié par la TGE est en réalité
+      \textbf{un prix par journée gazière}, ce qui fixe la bonne unité d'analyse (61 journées).
+      \textbf{Résultats :} du 01/09 au 31/10/2026, le prix monte de \textbf{1,75~PLN/MWh par jour}
+      ($R^2 = 0{,}57$) et son écart-type est multiplié par 2,6, alors que le jour de la semaine
+      n'a \textbf{aucun effet} (Kruskal-Wallis, $p = 0{,}993$).
+    \end{minipage}\vspace{4mm}}}
+}
+
+\begin{columns}
+
+% =============================================================================
+%  COLONNE 1 : INTRODUCTION, BACKGROUND, DONNÉES & MÉTHODOLOGIE
+% =============================================================================
+\column{0.31}
+
+\block{}{
+  \sect{01}{Introduction et problématique}
+  Industriels, fournisseurs et collectivités achètent leur gaz chaque jour sur le marché
+  du jour suivant. Savoir \textbf{ce qui fait varier le prix} permet de choisir quand acheter
+  et quel risque couvrir.
+  \vspace{3mm}
+  \encadre{\centering\bfseries
+    À l'automne 2026, le prix du gaz sur la TGE dépend-il\\
+    du jour de la semaine, ou d'une tendance de fond ?}
+  \begin{itemize}
+    \item \textbf{Niveau et dispersion} : quel prix « normal », quelle variabilité ?
+    \item \textbf{Calendrier} : le week-end est-il moins cher ?
+    \item \textbf{Tendance et risque} : le prix et sa volatilité évoluent-ils ?
+  \end{itemize}
+}
+
+\block{}{
+  \sect{02}{Background : ce qui existe}
+  \begin{itemize}
+    \item \textbf{Le marché.} La TGE a ouvert son marché du gaz en décembre 2012 et publie
+          un prix pondéré par les volumes pour chaque heure de livraison (obligation légale, art.~93).
+    \item \textbf{Le contexte.} Gazprom a coupé ses livraisons à la Pologne le 27/04/2022 ;
+          le Baltic Pipe (gaz norvégien) a pris le relais à l'automne 2022.
+    \item \textbf{La littérature.} Les prix de l'énergie présentent des saisonnalités et
+          des pics (Weron, 2014).
+    \item \textbf{Le manque.} Peu d'analyses \textbf{ouvertes et reproductibles} de ces données.
+  \end{itemize}
+}
+
+\block{}{
+  \sect{03}{Données et méthodologie}
+  \begin{tabularx}{\linewidth}{@{}l X@{}}
+    \textbf{Source}  & \texttt{tge.pl/Statistic-data}, fichier \texttt{ceny\_godzinowe\_gazu.xlsx} \\
+    \textbf{Période} & journées gazières du 01/09/2026 au 31/10/2026 \\
+    \textbf{Brut}    & 1\,465 lignes « horaires » (« 01.09.2026 godz. 06-07 ») \\
+    \textbf{Qualité} & 1\,464 heures, 0 manquante, 0 prix aberrant (Tukey) \\
+  \end{tabularx}
+
+  \vspace{4mm}
+  \begin{center}
+  \begin{tikzpicture}[
+      etape/.style={draw=sarcelle, fill=clair, rounded corners=5pt, line width=1.5pt,
+                    text width=0.25\linewidth, align=center, minimum height=3.2cm, font=\small},
+      fl/.style={-{Stealth[length=7mm]}, line width=2pt, sarcelle}]
+    \node[etape] (a) {\textbf{1. Scraping}\\ \texttt{rvest} : lien\\ du fichier \texttt{.xlsx}};
+    \node[etape, right=1.4cm of a] (b) {\textbf{2. Lecture}\\ \texttt{readxl} + regex\\ date et heure};
+    \node[etape, right=1.4cm of b] (c) {\textbf{3. Nettoyage}\\ doublons, heures\\ manquantes};
+    \node[etape, below=1.2cm of c] (d) {\textbf{4. Agrégation}\\ par journée\\ gazière};
+    \node[etape, left=1.4cm of d]  (e) {\textbf{5. Graphiques}\\ \texttt{ggplot2}};
+    \node[etape, left=1.4cm of e]  (f) {\textbf{6. Tests}\\ non paramétriques,\\ régression};
+    \draw[fl] (a) -- (b); \draw[fl] (b) -- (c); \draw[fl] (c) -- (d);
+    \draw[fl] (d) -- (e); \draw[fl] (e) -- (f);
+  \end{tikzpicture}
+  \end{center}
+
+  \vspace{2mm}
+  \encadre{\textbf{Découverte :} 1\,465 lignes mais seulement \textbf{61 prix différents}.
+    Le prix change à \textbf{6~h}, début de la journée gazière (« doba gazowa »), et reste fixe
+    24~heures (vérifié : 0 journée avec deux prix). Unité d'analyse : la \textbf{journée gazière} ($n = 61$), sinon chaque prix
+    compterait 24 fois.}
+
+  \vspace{3mm}
+  {\small
+  \renewcommand{\arraystretch}{1.3}
+  \begin{tabularx}{\linewidth}{@{}l X l@{}}
+    \toprule
+    \textbf{Méthode} & \textbf{Usage} & \textbf{Statistique} \\
+    \midrule
+    Variation    & évolution d'un jour à l'autre & $v_d = 100\,(P_d/P_{d-1} - 1)$ \\
+    Tukey        & repérer les chocs   & $v \notin [Q_1 - 1{,}5\,IQR \,;\, Q_3 + 1{,}5\,IQR]$ \\
+    Shapiro-Wilk & normalité           & $H_0$ : loi normale \\
+    Wilcoxon     & semaine / week-end  & test des rangs \\
+    Kruskal-Wallis & 7 jours de la semaine & $H_0$ : même distribution \\
+    Régression   & tendance + week-end & $P_d = \beta_0 + \beta_1 t_d + \beta_2 WE_d + \varepsilon_d$ \\
+    \bottomrule
+  \end{tabularx}}
+}
+
+% =============================================================================
+%  COLONNE 2 : RÉSULTATS
+% =============================================================================
+\column{0.38}
+
+\block{}{
+  \sect{04}{Résultats}
+  \begin{tabularx}{\linewidth}{@{}*{4}{>{\centering\arraybackslash}X}@{}}
+    \kpi{344$\,\to\,$388}{prix moyen (PLN/MWh)\\septembre $\to$ octobre} &
+    \kpi{+1,75}{PLN/MWh par jour\\(tendance, $R^2=0{,}57$)} &
+    \kpi{$\times$2,6}{écart-type\\(17,6 $\to$ 45,7)} &
+    \kpi{0,993}{p-value : effet du\\jour de la semaine} \\
+  \end{tabularx}
+
+  \vspace{4mm}
+  \figR{01_serie_temporelle}{2.18}{Prix par journée gazière : stable en septembre, puis forte hausse à partir du 10/10 (316 $\to$ 475).}
+
+  \vspace{3mm}
+  \begin{minipage}[t]{0.49\linewidth}
+    \figR{03_boxplot_jour_semaine}{1.64}{Médianes proches (345 à 364) : aucun jour moins cher.}
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.49\linewidth}
+    \figR{02_histogramme}{1.64}{Étalée à droite : moyenne (366) > médiane (355).}
+  \end{minipage}
+
+  \vspace{4mm}
+  {\small
+  \renewcommand{\arraystretch}{1.25}
+  \begin{tabularx}{\linewidth}{@{}X rrrrrr@{}}
+    \toprule
+    \textbf{Mois} & $n$ & \textbf{Moyenne} & \textbf{Médiane} & \textbf{Écart-type} & \textbf{CV} & \textbf{Min -- Max} \\
+    \midrule
+    Septembre 2026 & 30 & 344 & 340 & 17,6 & 5,1\,\%  & 316 -- 378 \\
+    Octobre 2026   & 31 & 388 & 393 & 45,7 & 11,8\,\% & 319 -- 475 \\
+    \bottomrule
+  \end{tabularx}
+
+  \vspace{4mm}
+  \begin{tabularx}{\linewidth}{@{}l X r r@{}}
+    \toprule
+    \textbf{Test} & \textbf{Hypothèse nulle $H_0$} & \textbf{Statistique} & \textbf{p-value} \\
+    \midrule
+    Shapiro-Wilk   & les prix suivent une loi normale            & $W = \vWShapiro$ & \vPShapiro \\
+    Welch          & même prix moyen semaine / week-end          & $t = \vTWelch$   & \vPWelch \\
+    Wilcoxon       & même distribution semaine / week-end        & $W = 393$        & 0,766 \\
+    Kruskal-Wallis & même distribution pour les 7 jours          & $H = 0{,}78$     & 0,993 \\
+    Régression     & $\beta_1 = 0$ (pas de tendance)             & $\hat\beta_1 = 1{,}75$  & $<0{,}001$ \\
+    Régression     & $\beta_2 = 0$ (pas d'effet week-end)        & $\hat\beta_2 = -2{,}07$ & 0,791 \\
+    \bottomrule
+  \end{tabularx}}
+}
+
+% =============================================================================
+%  COLONNE 3 : DISCUSSION, CONCLUSION, CODE R, RÉFÉRENCES
+% =============================================================================
+\column{0.31}
+
+\block{}{
+  \sect{05}{Discussion et contribution}
+  \figR{04_variations_journalieres}{2.18}{Variation quotidienne : +0,72\,\% en moyenne (écart-type 2,9\,\%), de $-6{,}5$\,\% à +8,4\,\% ; orange : le seul choc.}
+  \begin{itemize}
+    \item \textbf{La saison, pas le calendrier} : effet week-end nul (IC~95\,\%
+          $[-17{,}7 \,;\, 13{,}5]$ contient 0) ; la tendance explique 57\,\% de la variance.
+          Hypothèse : le début du chauffage.
+    \item \textbf{Deux régimes} : septembre calme, octobre cher et agité $\Rightarrow$
+          distribution étalée à droite (asymétrie 0,86), non normale (Shapiro-Wilk, $p<0{,}001$).
+    \item \textbf{Prudence} : 2 mois seulement et jours consécutifs liés : ne pas prolonger la tendance.
+  \end{itemize}
+  \vspace{2mm}
+  \encadre{\textbf{Apport :} \pastille{reproductible} \pastille{automatisé} \pastille{vérifié}\\[2mm]
+    un script relançable à chaque publication, et une mise en garde : ces prix « horaires » sont journaliers.}
+}
+
+\block{}{
+  \sect{06}{Conclusion et perspectives}
+  À l'automne 2026, le prix du gaz polonais a suivi une \textbf{hausse de fond} et une
+  \textbf{volatilité croissante}, indépendamment du jour de la semaine : pour un acheteur,
+  c'est la saison qu'il faut anticiper.\\[2mm]
+  \textbf{Perspectives :} une période plus longue (plusieurs hivers), la température et le
+  prix européen de référence (TTF), un modèle de prévision.
+}
+
+\block{}{
+  \sect{07}{Code R et reproductibilité}
+  \begin{minipage}[c]{0.30\linewidth}\centering
+    \qrcode[height=6.5cm]{\vGitHub}
+  \end{minipage}\hfill
+  \begin{minipage}[c]{0.66\linewidth}\small
+    \textbf{Dépôt GitHub} : \texttt{\vGitHub}\\[1mm]
+    Script \texttt{analyse\_gaz\_tge.R} : ouvrir dans RStudio puis \emph{Source}.\\[1mm]
+    \textbf{Utilisation de l'IA : \vIA}, pour le débogage R et \LaTeX{} ;
+    démarche comprise et expliquée par l'auteur.
+  \end{minipage}
+}
+
+\block{}{
+  \sect{08}{Références bibliographiques}
+  {\small
+  \begin{enumerate}[label={[\arabic*]}, leftmargin=1.6em, itemsep=0pt]
+    \item TGE (2026). \emph{Statistical data}. \texttt{tge.pl/Statistic-data}.
+    \item Tukey, J. W. (1977). \emph{Exploratory Data Analysis}. Addison-Wesley.
+    \item Wickham, H. (2016). \emph{ggplot2}. Springer.
+    \item Weron, R. (2014). Electricity price forecasting. \emph{Int. J. of Forecasting}, 30(4).
+    \item Kruskal, W. H., Wallis, W. A. (1952). \emph{JASA}, 47(260), 583--621.
+  \end{enumerate}}
+}
+
+\end{columns}
+\end{document}
